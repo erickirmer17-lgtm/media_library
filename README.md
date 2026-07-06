@@ -47,6 +47,8 @@ Curated scenes from all-time-great directors — every film is in the **US publi
 
 **A note on copyright:** scenes from modern films (Kubrick, Tarkovsky, Nolan, …) can't be bundled or downloaded here — they're under copyright. The library sticks to verified public-domain works, and you can always upload your own legally obtained clips.
 
+**Offline copies:** `python3 tools/download_templates.py` downloads the template films into `media/templates/` (gitignored). Add `--clips` to trim each film to just its iconic scene with ffmpeg, `--only <slug>` to pick titles, `--list` to see slugs. Load the results via **Upload MP4** — local files track faster and never hit CORS issues.
+
 ## Troubleshooting
 
 - **"This stream blocks pixel access (CORS)"** — a rare archive.org mirror config; download the MP4 from the linked item page and load it via Upload MP4.

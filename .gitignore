@@ -1,0 +1,3 @@
+# downloaded template films/clips — keep large media out of git
+media/
+node_modules/

@@ -154,60 +154,70 @@ import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@m
 const TEMPLATES = [
   {
     title: "A Trip to the Moon", year: 1902, director: "Georges Méliès",
+    slug: "trip-to-the-moon",
     archiveId: "1902-a-trip-to-the-moon", start: 250,
     scene: "Moon landing & Selenite acrobatics",
     blocking: "Theatrical tableau: full-body ensemble staging on a single proscenium axis; performers tumble and burst apart on impact — great for stylized group blocking."
   },
   {
     title: "The Great Train Robbery", year: 1903, director: "Edwin S. Porter",
+    slug: "great-train-robbery",
     archiveId: "TheGreatTrainRobbery1903", start: 300,
     scene: "Fight atop the tender / bandit fires at camera",
     blocking: "Early action blocking: grappling figures silhouetted against sky, then the famous direct-to-camera gunshot — a proto jump-scare framing."
   },
   {
     title: "The Cabinet of Dr. Caligari", year: 1920, director: "Robert Wiene",
+    slug: "caligari",
     archiveId: "TheCabinetOfDr.Caligari1920SilentMovieHorror", start: 1200,
     scene: "Cesare the somnambulist awakens",
     blocking: "Expressionist body language: rigid, slow-motion limb articulation along diagonal set lines. Ideal reference for uncanny, angular character movement."
   },
   {
     title: "Nosferatu", year: 1922, director: "F. W. Murnau",
+    slug: "nosferatu",
     archiveId: "nosferatu_1922", start: 4980,
     scene: "Count Orlok stalks the staircase (shadow scene)",
     blocking: "The most-copied silhouette walk in cinema: elongated posture, claw lead, glacial tempo up a diagonal. Perfect for menace pacing studies."
   },
   {
     title: "Sherlock Jr.", year: 1924, director: "Buster Keaton",
+    slug: "sherlock-jr",
     archiveId: "sherlock-jr-buster-keaton-1924", start: 1800,
     scene: "Riderless-motorcycle handlebar ride",
     blocking: "Precision physical comedy: perfectly balanced static torso over chaotic environment motion. Study how stillness reads against a moving frame."
   },
   {
     title: "Battleship Potemkin", year: 1925, director: "Sergei Eisenstein",
+    slug: "potemkin",
     archiveId: "BattleshipPotemkin1925", start: 2760,
     scene: "The Odessa Steps",
     blocking: "Crowd choreography as montage: mass descent along a strong vertical axis, intercut with counter-moving individuals (the pram). The blueprint for kinetic crowd blocking."
   },
   {
     title: "The General", year: 1926, director: "Buster Keaton",
+    slug: "the-general",
     archiveId: "the-general-keaton-and-bruckman-1926-high-quality-1080p-t-o-p-swu-fc", start: 1500,
     scene: "Locomotive chase acrobatics",
     blocking: "Full-body stunt work on a moving platform: continuous lateral travel with vertical clamber cycles — excellent for locomotion + interaction capture."
   },
   {
     title: "Metropolis", year: 1927, director: "Fritz Lang",
+    slug: "metropolis",
     archiveId: "Metropolis1927EnglishVersion", start: 150,
     scene: "The workers' shift change",
     blocking: "Machine-synchronized ensemble: heads bowed, identical gait, columns crossing in counterflow. The canonical reference for dehumanized crowd rhythm."
   },
   {
     title: "His Girl Friday", year: 1940, director: "Howard Hawks",
+    slug: "his-girl-friday",
     archiveId: "HisGirlFriday1940", start: 120,
     scene: "Newsroom walk-and-talk",
     blocking: "Overlapping-dialogue blocking: characters weave through desks in continuous takes, trading frame dominance mid-stride. Masterclass in conversational staging."
   },
   {
     title: "Night of the Living Dead", year: 1968, director: "George A. Romero",
+    slug: "notld",
     archiveId: "night-of-the-living-dead_1968", start: 360,
     scene: "The cemetery ghoul attack",
     blocking: "Asymmetric pursuit: the ghoul's broken lurch versus panicked human sprint. Great contrast set for gait-style transfer in generated video."
@@ -670,6 +680,37 @@ async function loadArchiveItem(archiveId, template = null, startAt = 0) {
   }
 }
 
+/* ---- Local-first template loading ----
+   If tools/download_templates.py has fetched the films into media/templates/
+   (and the app is served over http, e.g. `python3 -m http.server`), the card
+   uses the local copy: <slug>.scene.mp4 (pre-trimmed) or <slug>.mp4 (full film).
+   Otherwise it falls back to streaming from archive.org. */
+async function loadTemplate(t) {
+  const candidates = [
+    { path: `media/templates/${t.slug}.scene.mp4`, trimmed: true },
+    { path: `media/templates/${t.slug}.mp4`, trimmed: false },
+  ];
+  for (const c of candidates) {
+    try {
+      const head = await fetch(c.path, { method: "HEAD" });
+      if (!head.ok) continue;
+      resetForNewSource(c.path, t);
+      video.removeAttribute("crossorigin");   // same-origin: no CORS needed
+      video.src = c.path;
+      const startAt = c.trimmed ? 0 : t.start;
+      video.addEventListener("loadedmetadata", function seekOnce() {
+        video.removeEventListener("loadedmetadata", seekOnce);
+        if (startAt > 0 && startAt < video.duration) video.currentTime = startAt;
+        video.play().catch(()=>{});
+      });
+      loadStatus.innerHTML = `Loaded local copy <span class="text-amber-300">${c.path}</span>` +
+        (c.trimmed ? "" : ` · scene ≈ ${fmtTime(t.start)}`);
+      return;
+    } catch { /* file:// or no local copy — fall through to streaming */ }
+  }
+  loadArchiveItem(t.archiveId, t, t.start);
+}
+
 $("archiveUrlBtn").addEventListener("click", () => {
   const m = $("archiveUrlInput").value.match(/archive\.org\/(?:details|download|metadata)\/([^/?#]+)/);
   if (m) loadArchiveItem(m[1]);
@@ -696,7 +737,7 @@ for (const t of TEMPLATES) {
       <a class="btn bg-gray-700 hover:bg-gray-600 text-xs" target="_blank" rel="noopener"
          href="https://archive.org/details/${t.archiveId}">archive ↗</a>
     </div>`;
-  card.querySelector(".load-btn").addEventListener("click", () => loadArchiveItem(t.archiveId, t, t.start));
+  card.querySelector(".load-btn").addEventListener("click", () => loadTemplate(t));
   tplGrid.appendChild(card);
 }
 

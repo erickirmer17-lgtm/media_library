@@ -679,7 +679,7 @@ $("archiveUrlBtn").addEventListener("click", () => {
 const fmtTime = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 
 /* ================= Template library UI ================= */
-const grid = $("templateGrid");
+const tplGrid = $("templateGrid");
 for (const t of TEMPLATES) {
   const card = document.createElement("div");
   card.className = "bg-panel border border-edge rounded-lg p-3 flex flex-col gap-1.5 hover:border-amber-500/60 transition-colors";
@@ -697,7 +697,7 @@ for (const t of TEMPLATES) {
          href="https://archive.org/details/${t.archiveId}">archive ↗</a>
     </div>`;
   card.querySelector(".load-btn").addEventListener("click", () => loadArchiveItem(t.archiveId, t, t.start));
-  grid.appendChild(card);
+  tplGrid.appendChild(card);
 }
 
 /* Keep overlay canvas sized with the video element */

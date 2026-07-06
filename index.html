@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CineMotion Studio — Pose Tracking &amp; Movement Blocking</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: "#0b0e14",
+          panel: "#121826",
+          edge: "#1f2937",
+          accent: "#f59e0b",
+          accent2: "#22d3ee",
+        },
+        fontFamily: {
+          display: ["Georgia", "serif"],
+        },
+      },
+    },
+  };
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  html, body { height: 100%; background: #0b0e14; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+  .film-grain { position: relative; }
+  video { background: #000; }
+  #overlay2d { pointer-events: none; }
+  .btn { @apply px-3 py-1.5 rounded-md text-sm font-medium transition-colors; }
+  input[type=range] { accent-color: #f59e0b; }
+</style>
+</head>
+<body class="text-gray-200 antialiased">
+
+<div class="flex flex-col h-screen">
+
+  <!-- ======= Header ======= -->
+  <header class="flex items-center gap-4 px-5 py-3 border-b border-edge bg-panel shrink-0">
+    <div class="text-2xl">🎬</div>
+    <div>
+      <h1 class="font-display text-xl tracking-wide text-amber-400">CineMotion Studio</h1>
+      <p class="text-xs text-gray-400">MP4 → MediaPipe pose extraction → 3D skeletal animation → exportable movement paths for Seedance blocking</p>
+    </div>
+    <div class="ml-auto flex items-center gap-3 text-xs">
+      <span id="modelStatus" class="px-2 py-1 rounded bg-gray-800 text-gray-400">Loading pose model…</span>
+      <select id="modelQuality" class="bg-gray-800 border border-edge rounded px-2 py-1 text-xs">
+        <option value="lite" selected>Model: Lite (fast)</option>
+        <option value="full">Model: Full</option>
+        <option value="heavy">Model: Heavy (accurate)</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- ======= Main split ======= -->
+  <main class="flex flex-1 min-h-0">
+
+    <!-- ---- Left column: video + library ---- -->
+    <section class="w-[46%] flex flex-col border-r border-edge min-h-0">
+
+      <!-- Video player -->
+      <div class="p-4 space-y-3 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <label class="btn bg-amber-500 hover:bg-amber-400 text-black cursor-pointer">
+            ⬆ Upload MP4
+            <input id="fileInput" type="file" accept="video/mp4,video/webm,video/*" class="hidden" />
+          </label>
+          <input id="archiveUrlInput" type="text" placeholder="…or paste an archive.org URL"
+                 class="flex-1 min-w-[180px] bg-gray-900 border border-edge rounded px-2 py-1.5 text-xs" />
+          <button id="archiveUrlBtn" class="btn bg-gray-700 hover:bg-gray-600">Stream</button>
+        </div>
+        <div class="relative film-grain rounded-lg overflow-hidden border border-edge">
+          <video id="video" controls crossorigin="anonymous" playsinline class="w-full max-h-[38vh]"></video>
+          <canvas id="overlay2d" class="absolute inset-0 w-full h-full"></canvas>
+          <div id="videoBadge" class="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/70 text-amber-300 hidden"></div>
+        </div>
+        <div id="loadStatus" class="text-xs text-gray-400 min-h-[1rem]"></div>
+      </div>
+
+      <!-- Template library -->
+      <div class="flex-1 min-h-0 flex flex-col px-4 pb-4">
+        <div class="flex items-baseline justify-between mb-2 shrink-0">
+          <h2 class="font-display text-amber-400 text-lg">Iconic Scene Library</h2>
+          <span class="text-[10px] text-gray-500">Public-domain films · streamed from the Internet Archive</span>
+        </div>
+        <div id="templateGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <!-- ---- Right column: 3D + controls ---- -->
+    <section class="flex-1 flex flex-col min-h-0">
+
+      <!-- 3D viewport -->
+      <div id="viewport" class="flex-1 relative min-h-0">
+        <canvas id="three" class="absolute inset-0 w-full h-full block"></canvas>
+        <div class="absolute top-3 left-3 flex flex-col gap-1 text-[11px] text-gray-400 bg-black/50 rounded p-2">
+          <div>FPS <span id="fpsLabel" class="text-amber-300">–</span> · Frames <span id="frameCount" class="text-amber-300">0</span></div>
+          <div>Tracking <span id="trackLabel" class="text-red-400">off</span> · Confidence <span id="confLabel" class="text-amber-300">–</span></div>
+        </div>
+        <div class="absolute top-3 right-3 flex flex-col gap-2 text-xs bg-black/50 rounded p-2">
+          <label class="flex items-center gap-2"><input id="chkTrail" type="checkbox" checked /> Movement trail</label>
+          <label class="flex items-center gap-2"><input id="chkStage" type="checkbox" checked /> Stage translation</label>
+          <label class="flex items-center gap-2"><input id="chkOverlay" type="checkbox" checked /> 2D overlay</label>
+        </div>
+      </div>
+
+      <!-- Transport / record / export -->
+      <div class="border-t border-edge bg-panel p-4 space-y-3 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnTrack" class="btn bg-emerald-600 hover:bg-emerald-500">▶ Start Tracking</button>
+          <button id="btnRecord" class="btn bg-red-700 hover:bg-red-600">⏺ Record Take</button>
+          <button id="btnClear" class="btn bg-gray-700 hover:bg-gray-600">✕ Clear</button>
+          <div class="w-px h-6 bg-edge mx-1"></div>
+          <button id="btnExportJson" class="btn bg-cyan-700 hover:bg-cyan-600">⇩ Export JSON</button>
+          <button id="btnExportCsv" class="btn bg-cyan-700 hover:bg-cyan-600">⇩ Export CSV</button>
+          <button id="btnBlockingSheet" class="btn bg-amber-600 hover:bg-amber-500 text-black">📋 Blocking summary</button>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="btnReplay" class="btn bg-gray-700 hover:bg-gray-600 text-xs" disabled>Replay take</button>
+          <input id="timeline" type="range" min="0" max="0" value="0" step="1" class="flex-1" disabled />
+          <span id="timelineLabel" class="text-xs text-gray-400 w-28 text-right">no take recorded</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+/* ============================================================
+   Template library — iconic scenes from public-domain films
+   All titles are in the US public domain (pre-1930 publication,
+   lapsed/defective copyright). Streamed from archive.org; the
+   exact MP4 file is resolved at runtime via the metadata API.
+   Scene start times are approximate — prints differ, so scrub.
+   ============================================================ */
+const TEMPLATES = [
+  {
+    title: "A Trip to the Moon", year: 1902, director: "Georges Méliès",
+    archiveId: "1902-a-trip-to-the-moon", start: 250,
+    scene: "Moon landing & Selenite acrobatics",
+    blocking: "Theatrical tableau: full-body ensemble staging on a single proscenium axis; performers tumble and burst apart on impact — great for stylized group blocking."
+  },
+  {
+    title: "The Great Train Robbery", year: 1903, director: "Edwin S. Porter",
+    archiveId: "TheGreatTrainRobbery1903", start: 300,
+    scene: "Fight atop the tender / bandit fires at camera",
+    blocking: "Early action blocking: grappling figures silhouetted against sky, then the famous direct-to-camera gunshot — a proto jump-scare framing."
+  },
+  {
+    title: "The Cabinet of Dr. Caligari", year: 1920, director: "Robert Wiene",
+    archiveId: "TheCabinetOfDr.Caligari1920SilentMovieHorror", start: 1200,
+    scene: "Cesare the somnambulist awakens",
+    blocking: "Expressionist body language: rigid, slow-motion limb articulation along diagonal set lines. Ideal reference for uncanny, angular character movement."
+  },
+  {
+    title: "Nosferatu", year: 1922, director: "F. W. Murnau",
+    archiveId: "nosferatu_1922", start: 4980,
+    scene: "Count Orlok stalks the staircase (shadow scene)",
+    blocking: "The most-copied silhouette walk in cinema: elongated posture, claw lead, glacial tempo up a diagonal. Perfect for menace pacing studies."
+  },
+  {
+    title: "Sherlock Jr.", year: 1924, director: "Buster Keaton",
+    archiveId: "sherlock-jr-buster-keaton-1924", start: 1800,
+    scene: "Riderless-motorcycle handlebar ride",
+    blocking: "Precision physical comedy: perfectly balanced static torso over chaotic environment motion. Study how stillness reads against a moving frame."
+  },
+  {
+    title: "Battleship Potemkin", year: 1925, director: "Sergei Eisenstein",
+    archiveId: "BattleshipPotemkin1925", start: 2760,
+    scene: "The Odessa Steps",
+    blocking: "Crowd choreography as montage: mass descent along a strong vertical axis, intercut with counter-moving individuals (the pram). The blueprint for kinetic crowd blocking."
+  },
+  {
+    title: "The General", year: 1926, director: "Buster Keaton",
+    archiveId: "the-general-keaton-and-bruckman-1926-high-quality-1080p-t-o-p-swu-fc", start: 1500,
+    scene: "Locomotive chase acrobatics",
+    blocking: "Full-body stunt work on a moving platform: continuous lateral travel with vertical clamber cycles — excellent for locomotion + interaction capture."
+  },
+  {
+    title: "Metropolis", year: 1927, director: "Fritz Lang",
+    archiveId: "Metropolis1927EnglishVersion", start: 150,
+    scene: "The workers' shift change",
+    blocking: "Machine-synchronized ensemble: heads bowed, identical gait, columns crossing in counterflow. The canonical reference for dehumanized crowd rhythm."
+  },
+  {
+    title: "His Girl Friday", year: 1940, director: "Howard Hawks",
+    archiveId: "HisGirlFriday1940", start: 120,
+    scene: "Newsroom walk-and-talk",
+    blocking: "Overlapping-dialogue blocking: characters weave through desks in continuous takes, trading frame dominance mid-stride. Masterclass in conversational staging."
+  },
+  {
+    title: "Night of the Living Dead", year: 1968, director: "George A. Romero",
+    archiveId: "night-of-the-living-dead_1968", start: 360,
+    scene: "The cemetery ghoul attack",
+    blocking: "Asymmetric pursuit: the ghoul's broken lurch versus panicked human sprint. Great contrast set for gait-style transfer in generated video."
+  },
+];
+
+/* ================= BlazePose topology ================= */
+const LANDMARK_NAMES = [
+  "nose","left_eye_inner","left_eye","left_eye_outer","right_eye_inner","right_eye","right_eye_outer",
+  "left_ear","right_ear","mouth_left","mouth_right",
+  "left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist",
+  "left_pinky","right_pinky","left_index","right_index","left_thumb","right_thumb",
+  "left_hip","right_hip","left_knee","right_knee","left_ankle","right_ankle",
+  "left_heel","right_heel","left_foot_index","right_foot_index"
+];
+const CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],
+  [11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],
+  [12,14],[14,16],[16,18],[16,20],[16,22],[18,20],
+  [11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],
+  [27,29],[28,30],[29,31],[30,32],[27,31],[28,32]
+];
+const MODEL_URLS = {
+  lite:  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+  full:  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  heavy: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task",
+};
+
+/* ================= DOM handles ================= */
+const $ = (id) => document.getElementById(id);
+const video = $("video"), overlay = $("overlay2d"), octx = overlay.getContext("2d");
+const loadStatus = $("loadStatus"), videoBadge = $("videoBadge");
+
+/* ================= App state ================= */
+const state = {
+  landmarker: null,
+  tracking: false,
+  recording: false,
+  replaying: false,
+  frames: [],            // recorded take: {t, root:[3], world:Float32Array(33*4)}
+  liveFrame: null,       // latest detection (same shape, unrecorded)
+  sourceName: "",
+  template: null,
+  lastVideoTime: -1,
+  fpsWindow: [],
+};
+
+/* ================= MediaPipe setup ================= */
+async function loadLandmarker(quality) {
+  $("modelStatus").textContent = "Loading pose model…";
+  $("modelStatus").className = "px-2 py-1 rounded bg-gray-800 text-gray-400";
+  try {
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    if (state.landmarker) { state.landmarker.close(); state.landmarker = null; }
+    state.landmarker = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: MODEL_URLS[quality], delegate: "GPU" },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+    $("modelStatus").textContent = `Pose model ready (${quality})`;
+    $("modelStatus").className = "px-2 py-1 rounded bg-emerald-900/60 text-emerald-300";
+  } catch (e) {
+    console.error(e);
+    $("modelStatus").textContent = "Model failed to load — check network";
+    $("modelStatus").className = "px-2 py-1 rounded bg-red-900/60 text-red-300";
+  }
+}
+$("modelQuality").addEventListener("change", (e) => loadLandmarker(e.target.value));
+loadLandmarker("lite");
+
+/* ================= Three.js scene ================= */
+const canvas = $("three");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0e14);
+scene.fog = new THREE.Fog(0x0b0e14, 8, 20);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
+camera.position.set(2.4, 1.7, 3.4);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.9, 0);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0x8899bb, 0x223, 1.2));
+const key = new THREE.DirectionalLight(0xffeecc, 1.4);
+key.position.set(3, 5, 2);
+scene.add(key);
+
+const grid = new THREE.GridHelper(12, 24, 0x334155, 0x1f2937);
+scene.add(grid);
+const stageMark = new THREE.Mesh(
+  new THREE.RingGeometry(0.28, 0.3, 48),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.35 }));
+stageMark.rotation.x = -Math.PI / 2; stageMark.position.y = 0.002;
+scene.add(stageMark);
+
+// Joints — instanced spheres
+const jointGeo = new THREE.SphereGeometry(0.028, 12, 10);
+const jointMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
+const joints = new THREE.InstancedMesh(jointGeo, jointMat, LANDMARK_NAMES.length);
+joints.visible = false;
+scene.add(joints);
+
+// Bones — line segments
+const bonePos = new Float32Array(CONNECTIONS.length * 2 * 3);
+const boneGeo = new THREE.BufferGeometry();
+boneGeo.setAttribute("position", new THREE.BufferAttribute(bonePos, 3));
+const bones = new THREE.LineSegments(boneGeo,
+  new THREE.LineBasicMaterial({ color: 0x22d3ee }));
+bones.visible = false;
+scene.add(bones);
+
+// Movement trail (root path across the stage)
+const TRAIL_MAX = 20000;
+const trailPos = new Float32Array(TRAIL_MAX * 3);
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+trailGeo.setDrawRange(0, 0);
+const trail = new THREE.Line(trailGeo,
+  new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.8 }));
+scene.add(trail);
+let trailCount = 0;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+/* ================= Pose → 3D mapping ================= */
+// World landmarks are meters, hip-centered, y-down → flip y/z for three.js.
+// Root translation ("stage" position) is derived from normalized hip midpoint
+// so the figure actually travels across the floor like a blocking diagram.
+const STAGE_W = 3.0, STAGE_D = 2.6, HIP_HEIGHT = 0.92;
+const dummy = new THREE.Object3D();
+
+function makeFrame(t, world, norm) {
+  const w = new Float32Array(33 * 4);
+  for (let i = 0; i < 33; i++) {
+    w[i*4]   = world[i].x;
+    w[i*4+1] = -world[i].y;
+    w[i*4+2] = -world[i].z;
+    w[i*4+3] = world[i].visibility ?? 1;
+  }
+  const mhx = (norm[23].x + norm[24].x) / 2;
+  const mhz = ((norm[23].z ?? 0) + (norm[24].z ?? 0)) / 2;
+  const root = [ (mhx - 0.5) * STAGE_W, HIP_HEIGHT, mhz * STAGE_D ];
+  return { t, root, world: w };
+}
+
+function renderFrame(f) {
+  if (!f) { joints.visible = bones.visible = false; return; }
+  const useStage = $("chkStage").checked;
+  const rx = useStage ? f.root[0] : 0;
+  const ry = f.root[1];
+  const rz = useStage ? f.root[2] : 0;
+  for (let i = 0; i < 33; i++) {
+    dummy.position.set(rx + f.world[i*4], ry + f.world[i*4+1], rz + f.world[i*4+2]);
+    const s = i === 0 ? 1.6 : 1;   // bigger head marker
+    dummy.scale.setScalar(s);
+    dummy.updateMatrix();
+    joints.setMatrixAt(i, dummy.matrix);
+  }
+  joints.instanceMatrix.needsUpdate = true;
+  for (let c = 0; c < CONNECTIONS.length; c++) {
+    const [a, b] = CONNECTIONS[c];
+    bonePos[c*6]   = rx + f.world[a*4];
+    bonePos[c*6+1] = ry + f.world[a*4+1];
+    bonePos[c*6+2] = rz + f.world[a*4+2];
+    bonePos[c*6+3] = rx + f.world[b*4];
+    bonePos[c*6+4] = ry + f.world[b*4+1];
+    bonePos[c*6+5] = rz + f.world[b*4+2];
+  }
+  boneGeo.attributes.position.needsUpdate = true;
+  joints.visible = bones.visible = true;
+}
+
+function pushTrail(f) {
+  if (trailCount >= TRAIL_MAX) return;
+  trailPos[trailCount*3]   = f.root[0];
+  trailPos[trailCount*3+1] = 0.01;
+  trailPos[trailCount*3+2] = f.root[2];
+  trailCount++;
+  trailGeo.setDrawRange(0, trailCount);
+  trailGeo.attributes.position.needsUpdate = true;
+}
+
+/* ================= 2D overlay ================= */
+function drawOverlay(norm) {
+  const w = overlay.width = overlay.clientWidth;
+  const h = overlay.height = overlay.clientHeight;
+  octx.clearRect(0, 0, w, h);
+  if (!norm || !$("chkOverlay").checked) return;
+  octx.strokeStyle = "rgba(34,211,238,0.85)";
+  octx.lineWidth = 1.5;
+  octx.beginPath();
+  for (const [a, b] of CONNECTIONS) {
+    octx.moveTo(norm[a].x * w, norm[a].y * h);
+    octx.lineTo(norm[b].x * w, norm[b].y * h);
+  }
+  octx.stroke();
+  octx.fillStyle = "rgba(245,158,11,0.9)";
+  for (const p of norm) {
+    octx.beginPath();
+    octx.arc(p.x * w, p.y * h, 2.5, 0, Math.PI * 2);
+    octx.fill();
+  }
+}
+
+/* ================= Detection loop ================= */
+function detectLoop() {
+  if (state.tracking && state.landmarker && !video.paused && !video.ended
+      && video.currentTime !== state.lastVideoTime && video.readyState >= 2) {
+    state.lastVideoTime = video.currentTime;
+    let result = null;
+    try {
+      result = state.landmarker.detectForVideo(video, performance.now());
+    } catch (e) {
+      // A tainted (non-CORS) stream throws here — tell the user what to do.
+      setTracking(false);
+      loadStatus.innerHTML =
+        `<span class="text-red-400">This stream blocks pixel access (CORS). ` +
+        `Download the film from its archive.org page and load it with “Upload MP4”.</span>`;
+      console.error(e);
+    }
+    if (result && result.worldLandmarks && result.worldLandmarks.length) {
+      const f = makeFrame(video.currentTime, result.worldLandmarks[0], result.landmarks[0]);
+      state.liveFrame = f;
+      drawOverlay(result.landmarks[0]);
+      const conf = result.landmarks[0].reduce((s, p) => s + (p.visibility ?? 1), 0) / 33;
+      $("confLabel").textContent = conf.toFixed(2);
+      if (state.recording) {
+        state.frames.push(f);
+        $("frameCount").textContent = state.frames.length;
+        pushTrail(f);
+      }
+      const now = performance.now();
+      state.fpsWindow.push(now);
+      while (state.fpsWindow.length && now - state.fpsWindow[0] > 1000) state.fpsWindow.shift();
+      $("fpsLabel").textContent = state.fpsWindow.length;
+    } else if (result) {
+      drawOverlay(null);
+      $("confLabel").textContent = "–";
+    }
+  }
+  if (!state.replaying) renderFrame(state.liveFrame);
+  resize();
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(detectLoop);
+}
+requestAnimationFrame(detectLoop);
+
+/* ================= Transport controls ================= */
+function setTracking(on) {
+  state.tracking = on;
+  $("trackLabel").textContent = on ? "on" : "off";
+  $("trackLabel").className = on ? "text-emerald-400" : "text-red-400";
+  $("btnTrack").textContent = on ? "⏸ Stop Tracking" : "▶ Start Tracking";
+  $("btnTrack").className = "btn " + (on ? "bg-yellow-600 hover:bg-yellow-500" : "bg-emerald-600 hover:bg-emerald-500");
+  if (on && video.paused) video.play().catch(()=>{});
+}
+$("btnTrack").addEventListener("click", () => setTracking(!state.tracking));
+
+$("btnRecord").addEventListener("click", () => {
+  state.recording = !state.recording;
+  $("btnRecord").textContent = state.recording ? "⏹ Stop Recording" : "⏺ Record Take";
+  $("btnRecord").className = "btn " + (state.recording ? "bg-red-500 animate-pulse" : "bg-red-700 hover:bg-red-600");
+  if (state.recording && !state.tracking) setTracking(true);
+  if (!state.recording && state.frames.length) {
+    $("timeline").max = state.frames.length - 1;
+    $("timeline").disabled = false;
+    $("btnReplay").disabled = false;
+    const dur = state.frames.at(-1).t - state.frames[0].t;
+    $("timelineLabel").textContent = `${state.frames.length} frames · ${dur.toFixed(1)}s`;
+  }
+});
+
+$("btnClear").addEventListener("click", () => {
+  state.frames = []; trailCount = 0;
+  trailGeo.setDrawRange(0, 0);
+  $("frameCount").textContent = "0";
+  $("timeline").value = 0; $("timeline").max = 0; $("timeline").disabled = true;
+  $("btnReplay").disabled = true;
+  $("timelineLabel").textContent = "no take recorded";
+});
+
+$("chkTrail").addEventListener("change", (e) => trail.visible = e.target.checked);
+
+/* ---- Replay recorded take ---- */
+$("timeline").addEventListener("input", () => {
+  state.replaying = true;
+  const f = state.frames[+$("timeline").value];
+  if (f) { renderFrame(f); $("timelineLabel").textContent = `t = ${f.t.toFixed(2)}s`; }
+});
+$("timeline").addEventListener("change", () => { state.replaying = false; });
+
+let replayTimer = null;
+$("btnReplay").addEventListener("click", () => {
+  if (replayTimer) { clearInterval(replayTimer); replayTimer = null; state.replaying = false; $("btnReplay").textContent = "Replay take"; return; }
+  if (!state.frames.length) return;
+  setTracking(false); video.pause();
+  state.replaying = true;
+  let i = 0;
+  $("btnReplay").textContent = "Stop replay";
+  replayTimer = setInterval(() => {
+    renderFrame(state.frames[i]);
+    $("timeline").value = i;
+    $("timelineLabel").textContent = `t = ${state.frames[i].t.toFixed(2)}s`;
+    i++;
+    if (i >= state.frames.length) { clearInterval(replayTimer); replayTimer = null; state.replaying = false; $("btnReplay").textContent = "Replay take"; }
+  }, 1000 / 30);
+});
+
+/* ================= Export ================= */
+function download(name, text, type = "application/json") {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function takeOrWarn() {
+  if (!state.frames.length) { alert("Record a take first (⏺ Record Take while the video plays)."); return null; }
+  return state.frames;
+}
+function pathStats(frames) {
+  let dist = 0, minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (let i = 0; i < frames.length; i++) {
+    const r = frames[i].root;
+    minX = Math.min(minX, r[0]); maxX = Math.max(maxX, r[0]);
+    minZ = Math.min(minZ, r[2]); maxZ = Math.max(maxZ, r[2]);
+    if (i) dist += Math.hypot(r[0]-frames[i-1].root[0], r[2]-frames[i-1].root[2]);
+  }
+  const dur = frames.at(-1).t - frames[0].t || 1;
+  return { durationSec: +dur.toFixed(2), frames: frames.length,
+           avgFps: +(frames.length / dur).toFixed(1),
+           pathLengthStageUnits: +dist.toFixed(2),
+           stageBounds: { x: [+minX.toFixed(2), +maxX.toFixed(2)], z: [+minZ.toFixed(2), +maxZ.toFixed(2)] } };
+}
+
+$("btnExportJson").addEventListener("click", () => {
+  const frames = takeOrWarn(); if (!frames) return;
+  const doc = {
+    app: "CineMotion Studio", version: 1,
+    exportedAt: new Date().toISOString(),
+    source: { name: state.sourceName, template: state.template ? {
+      title: state.template.title, director: state.template.director,
+      year: state.template.year, scene: state.template.scene } : null },
+    coordinateSpace: {
+      world: "meters, hip-centered, y-up (MediaPipe world landmarks, y/z flipped)",
+      root: "stage translation derived from normalized hip midpoint; x right, z toward camera",
+    },
+    landmarkNames: LANDMARK_NAMES,
+    stats: pathStats(frames),
+    frames: frames.map(f => ({
+      t: +f.t.toFixed(4),
+      root: f.root.map(v => +v.toFixed(4)),
+      world: Array.from({length: 33}, (_, i) =>
+        [f.world[i*4], f.world[i*4+1], f.world[i*4+2], f.world[i*4+3]].map(v => +v.toFixed(4))),
+    })),
+  };
+  download(`take_${Date.now()}.pose.json`, JSON.stringify(doc));
+});
+
+$("btnExportCsv").addEventListener("click", () => {
+  const frames = takeOrWarn(); if (!frames) return;
+  const head = ["t","root_x","root_y","root_z",
+    ...LANDMARK_NAMES.flatMap(n => [`${n}_x`,`${n}_y`,`${n}_z`,`${n}_v`])].join(",");
+  const rows = frames.map(f => [
+    f.t.toFixed(4), ...f.root.map(v => v.toFixed(4)),
+    ...Array.from(f.world, v => v.toFixed(4)),
+  ].join(","));
+  download(`take_${Date.now()}.pose.csv`, [head, ...rows].join("\n"), "text/csv");
+});
+
+$("btnBlockingSheet").addEventListener("click", () => {
+  const frames = takeOrWarn(); if (!frames) return;
+  const s = pathStats(frames);
+  const tpl = state.template;
+  const text = [
+    "MOVEMENT BLOCKING SUMMARY (CineMotion Studio)",
+    tpl ? `Reference: "${tpl.scene}" — ${tpl.title} (${tpl.director}, ${tpl.year})` : `Source: ${state.sourceName || "uploaded clip"}`,
+    tpl ? `Blocking notes: ${tpl.blocking}` : null,
+    `Take: ${s.frames} frames over ${s.durationSec}s (~${s.avgFps} fps)`,
+    `Stage path length: ${s.pathLengthStageUnits} units; bounds x ${s.stageBounds.x.join("…")}, z ${s.stageBounds.z.join("…")}`,
+    "Use the exported JSON/CSV joint tracks to drive Seedance movement-blocking prompts or downstream retargeting.",
+  ].filter(Boolean).join("\n");
+  navigator.clipboard.writeText(text).then(
+    () => { loadStatus.textContent = "Blocking summary copied to clipboard."; },
+    () => download("blocking_summary.txt", text, "text/plain"));
+});
+
+/* ================= Video sources ================= */
+function resetForNewSource(name, template = null) {
+  $("btnClear").click();
+  setTracking(false);
+  state.liveFrame = null;
+  state.lastVideoTime = -1;
+  state.sourceName = name;
+  state.template = template;
+  videoBadge.textContent = template ? `${template.title} (${template.year}) — ${template.scene}` : name;
+  videoBadge.classList.remove("hidden");
+}
+
+$("fileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  resetForNewSource(file.name);
+  video.crossOrigin = null;
+  video.src = URL.createObjectURL(file);
+  loadStatus.textContent = `Loaded local file: ${file.name}`;
+});
+
+/* ---- archive.org streaming ----
+   The metadata API is CORS-enabled, so we resolve the best MP4
+   derivative in the browser, then stream it with crossorigin=anonymous
+   so MediaPipe can read pixels. */
+async function loadArchiveItem(archiveId, template = null, startAt = 0) {
+  loadStatus.innerHTML = `Resolving <span class="text-amber-300">${archiveId}</span> on archive.org…`;
+  try {
+    const meta = await (await fetch(`https://archive.org/metadata/${archiveId}`)).json();
+    if (!meta || !meta.files || !meta.files.length) throw new Error("Item has no files");
+    const mp4s = meta.files.filter(f => /\.mp4$/i.test(f.name));
+    if (!mp4s.length) throw new Error("No MP4 file in this item");
+    const score = (f) => {
+      const fmt = (f.format || "").toLowerCase();
+      if (fmt.includes("512kb")) return 3;              // small derivative — ideal for tracking
+      if (fmt.includes("h.264") || fmt.includes("mpeg4")) return 2;
+      return 1;
+    };
+    mp4s.sort((a, b) => score(b) - score(a) || (+a.size || 0) - (+b.size || 0));
+    const file = mp4s[0];
+    const server = meta.d1 || meta.server || "archive.org";
+    const url = `https://${server}${meta.dir}/${file.name.split("/").map(encodeURIComponent).join("/")}`;
+    resetForNewSource(archiveId, template);
+    video.crossOrigin = "anonymous";
+    video.src = url;
+    video.addEventListener("loadedmetadata", function seekOnce() {
+      video.removeEventListener("loadedmetadata", seekOnce);
+      if (startAt > 0 && startAt < video.duration) video.currentTime = startAt;
+      video.play().catch(()=>{});
+    });
+    const mb = file.size ? ` · ${(file.size / 1048576).toFixed(0)} MB` : "";
+    loadStatus.innerHTML =
+      `Streaming <span class="text-amber-300">${file.name}</span>${mb}` +
+      (template ? ` · scene start ≈ ${fmtTime(startAt)} <span class="text-gray-500">(prints vary — scrub to taste)</span>` : "") +
+      ` · <a class="underline text-cyan-400" target="_blank" rel="noopener" href="https://archive.org/details/${archiveId}">item page</a>`;
+  } catch (err) {
+    console.error(err);
+    loadStatus.innerHTML =
+      `<span class="text-red-400">Could not resolve this item (${err.message}).</span> ` +
+      `Open <a class="underline text-cyan-400" target="_blank" rel="noopener" href="https://archive.org/details/${archiveId}">archive.org/details/${archiveId}</a>, ` +
+      `download an MP4, and load it with “Upload MP4”.`;
+  }
+}
+
+$("archiveUrlBtn").addEventListener("click", () => {
+  const m = $("archiveUrlInput").value.match(/archive\.org\/(?:details|download|metadata)\/([^/?#]+)/);
+  if (m) loadArchiveItem(m[1]);
+  else loadStatus.innerHTML = `<span class="text-red-400">Paste a link like https://archive.org/details/&lt;item&gt;</span>`;
+});
+
+const fmtTime = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+
+/* ================= Template library UI ================= */
+const grid = $("templateGrid");
+for (const t of TEMPLATES) {
+  const card = document.createElement("div");
+  card.className = "bg-panel border border-edge rounded-lg p-3 flex flex-col gap-1.5 hover:border-amber-500/60 transition-colors";
+  card.innerHTML = `
+    <div class="flex items-baseline justify-between gap-2">
+      <h3 class="font-display text-amber-300 text-sm leading-tight">${t.title}</h3>
+      <span class="text-[10px] text-gray-500 shrink-0">${t.year}</span>
+    </div>
+    <div class="text-[11px] text-gray-400">dir. ${t.director}</div>
+    <div class="text-[11px] text-cyan-300">▸ ${t.scene} <span class="text-gray-500">(≈ ${fmtTime(t.start)})</span></div>
+    <p class="text-[11px] text-gray-400 leading-snug flex-1">${t.blocking}</p>
+    <div class="flex gap-2 mt-1">
+      <button class="btn bg-amber-600 hover:bg-amber-500 text-black text-xs flex-1 load-btn">⧉ Load scene</button>
+      <a class="btn bg-gray-700 hover:bg-gray-600 text-xs" target="_blank" rel="noopener"
+         href="https://archive.org/details/${t.archiveId}">archive ↗</a>
+    </div>`;
+  card.querySelector(".load-btn").addEventListener("click", () => loadArchiveItem(t.archiveId, t, t.start));
+  grid.appendChild(card);
+}
+
+/* Keep overlay canvas sized with the video element */
+new ResizeObserver(() => drawOverlay(null)).observe(video);
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@
   }
 }
 </script>
-<style>
+<style type="text/tailwindcss">
   html, body { height: 100%; background: #0b0e14; }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
@@ -80,10 +80,13 @@
                  class="flex-1 min-w-[180px] bg-gray-900 border border-edge rounded px-2 py-1.5 text-xs" />
           <button id="archiveUrlBtn" class="btn bg-gray-700 hover:bg-gray-600">Stream</button>
         </div>
-        <div class="relative film-grain rounded-lg overflow-hidden border border-edge">
-          <video id="video" controls crossorigin="anonymous" playsinline class="w-full max-h-[38vh]"></video>
-          <canvas id="overlay2d" class="absolute inset-0 w-full h-full"></canvas>
-          <div id="videoBadge" class="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/70 text-amber-300 hidden"></div>
+        <div class="flex justify-center bg-black rounded-lg overflow-hidden border border-edge">
+          <!-- shrink-wrapped so the overlay canvas exactly covers the video box (no letterbox offset) -->
+          <div class="relative w-fit max-w-full">
+            <video id="video" controls crossorigin="anonymous" playsinline class="max-h-[38vh] max-w-full"></video>
+            <canvas id="overlay2d" class="absolute inset-0 w-full h-full"></canvas>
+            <div id="videoBadge" class="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/70 text-amber-300 hidden"></div>
+          </div>
         </div>
         <div id="loadStatus" class="text-xs text-gray-400 min-h-[1rem]"></div>
       </div>
@@ -467,6 +470,7 @@ requestAnimationFrame(detectLoop);
 /* ================= Transport controls ================= */
 function setTracking(on) {
   state.tracking = on;
+  if (on) state.replaying = false;
   $("trackLabel").textContent = on ? "on" : "off";
   $("trackLabel").className = on ? "text-emerald-400" : "text-red-400";
   $("btnTrack").textContent = on ? "⏸ Stop Tracking" : "▶ Start Tracking";
@@ -502,11 +506,10 @@ $("chkTrail").addEventListener("change", (e) => trail.visible = e.target.checked
 
 /* ---- Replay recorded take ---- */
 $("timeline").addEventListener("input", () => {
-  state.replaying = true;
+  state.replaying = true;   // stays in replay view until tracking restarts
   const f = state.frames[+$("timeline").value];
   if (f) { renderFrame(f); $("timelineLabel").textContent = `t = ${f.t.toFixed(2)}s`; }
 });
-$("timeline").addEventListener("change", () => { state.replaying = false; });
 
 let replayTimer = null;
 $("btnReplay").addEventListener("click", () => {
@@ -620,7 +623,7 @@ $("fileInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
   resetForNewSource(file.name);
-  video.crossOrigin = null;
+  video.removeAttribute("crossorigin");
   video.src = URL.createObjectURL(file);
   loadStatus.textContent = `Loaded local file: ${file.name}`;
 });
@@ -644,8 +647,7 @@ async function loadArchiveItem(archiveId, template = null, startAt = 0) {
     };
     mp4s.sort((a, b) => score(b) - score(a) || (+a.size || 0) - (+b.size || 0));
     const file = mp4s[0];
-    const server = meta.d1 || meta.server || "archive.org";
-    const url = `https://${server}${meta.dir}/${file.name.split("/").map(encodeURIComponent).join("/")}`;
+    const url = `https://archive.org/download/${archiveId}/${file.name.split("/").map(encodeURIComponent).join("/")}`;
     resetForNewSource(archiveId, template);
     video.crossOrigin = "anonymous";
     video.src = url;

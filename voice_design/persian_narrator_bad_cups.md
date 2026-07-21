@@ -170,7 +170,94 @@ in the edit (a slightly chipmunked legal disclaimer is genre-accurate).
 
 ---
 
-## 7. Checklist
+## 7. Alternate voice — kid narrator
+
+A child narrator is genre-accurate (90s toy ads are sold by over-excited
+kids) and sharpens the satire: an innocent voice gleefully pitching bribery.
+Two casting options — a kid carrying the whole spot, or the classic ad
+structure of **kid sells, adult reads the disclaimer** (recommended: keep
+the §3 announcer for scene 5 only).
+
+### Voice Design prompts
+
+**Variant D — Excited Iranian boy (primary kid option)**
+
+> An excited Iranian boy around 10 years old, speaking fast colloquial
+> Tehrani Persian. Bright, high-pitched, slightly raspy playground voice,
+> bursting with enthusiasm like a kid showing off a new toy in a 90s TV
+> commercial — almost shouting, words tumbling out, audible grin. Natural
+> childlike delivery, not a cartoon impression. Clean close-mic studio
+> recording, no reverb.
+
+**Variant E — Cheeky Iranian girl (alternative)**
+
+> A confident, cheeky Iranian girl around 9 years old, speaking quick
+> colloquial Tehrani Persian. Clear, bright, sing-song voice with
+> mischievous energy — bragging to friends about an amazing new toy,
+> giggly and theatrical, exaggerated excitement on the offers. Natural
+> child voice, crisp studio recording.
+
+### Settings adjustments vs. the adult announcer
+
+- **Stability:** one notch **higher** than the adult (mid/Natural). v3 kid
+  voices drift in pitch and apparent age at low stability; you want the
+  energy from the tags, not from randomness.
+- Audition with the same §4 Farsi text and the same checks — colloquial
+  endings and native «ق»/«غ» matter just as much in a child voice, and
+  designed kid voices are more prone to a foreign-tinted accent, so reject
+  aggressively.
+- Kid reads run naturally faster; if lines land too rushed, add commas
+  rather than lowering the speed slider.
+
+### Tagged lines — kid delivery
+
+Same script, tags re-cued for a child read ([giggles] instead of the adult
+smirk; the sarcasm now comes from the casting itself, so the read stays
+sincere — the kid genuinely thinks this is the best toy ever):
+
+**Scene 1 — Hook**
+
+```
+[excited] اگه همیشه آرزو داشتین یه مامور امنیتی بی‌شرفی رو با دادن رشوه بخرین… [gasps] حالا وقتش رسیده!
+```
+
+**Scene 2 — Police / FARAJA**
+
+```
+[excited] می‌خواین یه پلیس زورگو تو تهران به سمت دیگه‌ای نگاه کنه و نه به شما؟ بیاین و رشوه بدین! [giggles] یه پاکت سیگار کافیه!
+```
+
+**Scene 3 — Basij**
+
+```
+[excited] اگه لازم می‌دونین به یه بسیجی بی‌سروپای محل رشوه بدین، [laughs] خیلی راحت‌تر از اونیه که فکرشم بکنین!
+```
+
+**Scene 4 — IRGC special offer**
+
+```
+[shouting] [excited] و حالا یه پیشنهاد مخصوص! که باهاش یه عضو سپاهی بی‌همه‌چیز، همه‌کاری واستون بکنه. [giggles] فقط کافیه بهش یه پرس غذا بدین!
+```
+
+**Scene 5 — Disclaimer**
+
+Recommended: keep the **adult announcer** from §6 for this line (the
+kid-hype → adult-fast-legal cut is the joke of the format). If the kid
+reads it anyway:
+
+```
+[rushed] [quietly] مبلغ رشوه بستگی داره به نوع و محل، و با هم متفاوته!
+```
+
+**Button — "Buy now"**
+
+```
+[shouting] [excited] همین حالا بخرین!
+```
+
+---
+
+## 8. Checklist
 
 - [ ] Design voice with Variant A prompt, Voice Design v3, Farsi preview text
 - [ ] Audition 3 candidates against §4 criteria; save the winner as

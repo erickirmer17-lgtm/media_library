@@ -1,0 +1,180 @@
+# ElevenLabs Voice Design — Commercial Persian Narrator ("Bad cups")
+
+Voice design brief for the Farsi VO of the *Bad cups* spot: a satirical retro
+toy-commercial for "corrupt security forces" action figures. The narrator must
+sound like a classic hyped TV toy-ad announcer — big, fast, sales-y — with a
+knowing, sarcastic edge underneath.
+
+---
+
+## 1. Creative target
+
+| Attribute | Direction |
+|---|---|
+| Archetype | 1990s toy-commercial / infomercial announcer ("But wait, there's more!") |
+| Language | Persian (Farsi), Tehrani colloquial register — the script is written in spoken Tehrani, not formal Persian |
+| Gender / age | Male, 35–50. Full chest voice, warm but punchy |
+| Energy | High. Constant sell. Exclamation-mark delivery on every beat |
+| Subtext | Sarcasm. He *knows* the product is absurd. A slight smirk should be audible |
+| Pace | Fast commercial pace; the final disclaimer is read auctioneer-fast |
+
+Reference feel: the announcer in classic action-figure ads (the YouTube
+reference in the script doc) — but speaking natural, native Farsi.
+
+---
+
+## 2. Model choice
+
+Use **Eleven v3** for both Voice Design and generation.
+
+- Persian is **not** in Multilingual v2's officially supported language list;
+  **Eleven v3 supports Persian (fa)** among its 70+ languages.
+- v3 also gives you **audio tags** (`[excited]`, `[laughs]`, `[whispers]`,
+  pacing cues), which this script needs — especially the fast disclaimer.
+- In the Voice Design tool, set the model to **Voice Design v3** so the
+  generated voice previews directly in Farsi.
+
+Trade-off: v3 is more expressive but less deterministic than v2. Generate
+2–3 takes per line and pick; that's normal v3 workflow.
+
+---
+
+## 3. Voice Design prompts
+
+Paste one of these into **Voices → Voice Design (Text to Voice)**. Generate
+~3 candidates per prompt, audition with the Farsi preview text in §4, keep
+the best, then refine.
+
+### Variant A — Classic hype announcer (primary)
+
+> A charismatic male Iranian TV commercial announcer in his early 40s,
+> speaking energetic colloquial Tehrani Persian. Big, resonant, projected
+> voice like a classic 90s toy commercial narrator — fast-paced, punchy,
+> over-enthusiastic, ending every sentence with a smile you can hear.
+> Slightly theatrical and sales-y, with a sly sarcastic undertone, as if he
+> knows the product is ridiculous. Crisp studio-quality recording, close-mic,
+> no reverb.
+
+### Variant B — Slick infomercial salesman (smoother alternative)
+
+> A smooth, confident male Persian voice-over artist, around 45, native
+> Tehrani accent. Polished late-night infomercial delivery: warm low
+> register, persuasive and intimate but building to excited peaks on the
+> offers. Professional broadcast announcer quality, articulate and
+> charming, with a subtle mocking wink in the tone. Clean dry studio
+> recording.
+
+### Variant C — Deadpan satirist (if A/B feel too cartoonish)
+
+> A male Iranian narrator in his 50s with a deep, gravelly, authoritative
+> broadcast voice, speaking measured colloquial Persian. Dry, deadpan
+> delivery of absurd sales lines — serious news-anchor gravitas applied to
+> a toy commercial, which makes it funnier. Slow-burn sarcasm, perfect
+> diction, close studio mic.
+
+Voice Design settings while auditioning:
+- **Guidance scale:** ~30–40 (high enough to obey the description, low
+  enough to stay natural).
+- **Loudness:** default; the "projected announcer" quality should come from
+  the prompt, not the loudness slider.
+- Preview text: use §4 below — always audition in Farsi, never in English,
+  or you'll pick a voice whose Persian accent you haven't heard.
+
+---
+
+## 4. Farsi audition / preview text
+
+Use the actual opening + one offer line so you judge the exact register
+(colloquial Tehrani + sales energy):
+
+```
+اگه همیشه آرزو داشتین یه مامور امنیتی رو با دادن رشوه بخرین، حالا وقتش رسیده! و حالا یه پیشنهاد مخصوص: فقط کافیه بهش یه پرس غذا بدین!
+```
+
+What to listen for when auditioning:
+1. Natural **colloquial** endings («داشتین»، «بدین») — reject any take that
+   "formalizes" them into «داشته‌اید».
+2. Persian-specific phonemes: the «ق» in «وقتش» and «غ» in «غذا» should be
+   native, not Arabic- or Turkish-tinted.
+3. The exclamation energy on «حالا وقتش رسیده!» — it must lift, not flatten.
+
+---
+
+## 5. Generation settings (after the voice is saved)
+
+Speech synthesis with **Eleven v3**:
+
+| Setting | Value | Why |
+|---|---|---|
+| Stability | **Creative→Natural (low-mid)** | The ad needs expressive swings; high stability kills the hype |
+| Similarity | ~75% | Keep the designed timbre without over-constraining |
+| Speed | 1.0 (control pace with tags/punctuation instead) | Global speed-up distorts Farsi stress patterns |
+
+Practical workflow:
+- Generate **each scene line as its own request** (better tag control,
+  easier retakes) and assemble in the edit.
+- 2–4 takes per line; v3 variance is a feature — pick the funniest read.
+- Keep every line's text **Farsi-only** (tags in English are fine; they are
+  not spoken).
+
+---
+
+## 6. Production script — tagged, TTS-ready lines
+
+Copy-paste blocks for ElevenLabs v3. Tags in `[brackets]` are v3 audio tags
+and are not spoken. One block = one generation.
+
+> Note: two typos in the source doc are corrected for TTS:
+> «یلیس» → «پلیس» (scene 2), and spacing normalized. Wording is otherwise
+> unchanged from the script.
+
+**Scene 1 — Hook (limbo, group shot of boxed figures)**
+
+```
+[excited] اگه همیشه آرزو داشتین یه مامور امنیتی بی‌شرفی رو با دادن رشوه بخرین… [dramatic pause] حالا وقتش رسیده!
+```
+
+**Scene 2 — Police / FARAJA (takes cigarettes, looks away)**
+
+```
+[excited] می‌خواین یه پلیس زورگو تو تهران به سمت دیگه‌ای نگاه کنه و نه به شما؟ بیاین و رشوه بدین! [amused] یه پاکت سیگار کافیه!
+```
+
+**Scene 3 — Basij (counts the notes)**
+
+```
+[enthusiastic] اگه لازم می‌دونین به یه بسیجی بی‌سروپای محل رشوه بدین، [chuckles] خیلی راحت‌تر از اونیه که فکرشم بکنین!
+```
+
+**Scene 4 — IRGC special offer (rubs his stomach)**
+
+```
+[excited] و حالا یه پیشنهاد مخصوص! که باهاش یه عضو سپاهی بی‌همه‌چیز، همه‌کاری واستون بکنه. [sly] فقط کافیه بهش یه پرس غذا بدین!
+```
+
+**Scene 5 — Disclaimer (auctioneer-fast, back to group shot)**
+
+```
+[rushed] [quietly] مبلغ رشوه بستگی داره به نوع و محل، و با هم متفاوته!
+```
+
+If `[rushed]` doesn't compress it enough, remove the commas and regenerate —
+v3 pacing follows punctuation density — or as a fallback speed it up ~15%
+in the edit (a slightly chipmunked legal disclaimer is genre-accurate).
+
+**Button — "Buy now" (if voiced rather than a title card)**
+
+```
+[shouting] [excited] همین حالا بخرین!
+```
+
+---
+
+## 7. Checklist
+
+- [ ] Design voice with Variant A prompt, Voice Design v3, Farsi preview text
+- [ ] Audition 3 candidates against §4 criteria; save the winner as
+      `Bad Cups — Persian Announcer`
+- [ ] Generate scenes 1–5 line-by-line with §6 blocks, 2–4 takes each
+- [ ] Confirm disclaimer read fits its screen time; retime if needed
+- [ ] Export takes as 44.1 kHz WAV for the edit
